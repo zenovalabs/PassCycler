@@ -1,0 +1,10 @@
+all:
+  children:
+    iosxe:
+      hosts:
+        devnet-cat8kv:
+          ansible_host: 10.10.20.48
+    nxos:
+      hosts:
+        devnet-n9k:
+          ansible_host: 10.10.20.40

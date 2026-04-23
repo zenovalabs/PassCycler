@@ -1,0 +1,40 @@
+all:
+  children:
+    iosxe:
+      vars:
+        ansible_connection: ansible.netcommon.network_cli
+        ansible_network_os: cisco.ios.ios
+        ansible_port: 22
+        ansible_user: developer
+        ansible_password: CHANGEME_IOSXE_BOOTSTRAP_PASSWORD
+        breakglass_username: breakglass_iosxe
+        breakglass_password: CHANGEME_IOSXE_BREAKGLASS_PASSWORD
+        breakglass_secret_algorithm: scrypt
+        syslog_host: 10.10.20.50
+        syslog_port: 5140
+        tacacs_servers:
+          - name: tacacs-primary
+            address: 203.0.113.10
+            key: CHANGEME_TACACS_KEY
+      hosts:
+        devnet-cat8kv:
+          ansible_host: 10.10.20.48
+
+    nxos:
+      vars:
+        ansible_connection: ansible.netcommon.network_cli
+        ansible_network_os: cisco.nxos.nxos
+        ansible_port: 22
+        ansible_user: admin
+        ansible_password: CHANGEME_NXOS_BOOTSTRAP_PASSWORD
+        breakglass_username: breakglass_nxos
+        breakglass_password: CHANGEME_NXOS_BREAKGLASS_PASSWORD
+        breakglass_role: network-admin
+        syslog_host: 10.10.20.50
+        syslog_port: 5140
+        tacacs_servers:
+          - address: 203.0.113.10
+            key: CHANGEME_TACACS_KEY
+      hosts:
+        devnet-n9k:
+          ansible_host: 10.10.20.40

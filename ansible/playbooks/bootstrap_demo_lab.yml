@@ -1,0 +1,3 @@
+---
+- import_playbook: bootstrap_iosxe.yml
+- import_playbook: bootstrap_nxos.yml

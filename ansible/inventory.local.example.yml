@@ -1,0 +1,40 @@
+all:
+  children:
+    iosxe:
+      vars:
+        ansible_connection: ansible.netcommon.network_cli
+        ansible_network_os: cisco.ios.ios
+        ansible_port: 22
+        ansible_user: CHANGEME_IOSXE_SSH_USERNAME
+        ansible_password: CHANGEME_IOSXE_SSH_PASSWORD
+        breakglass_username: breakglass_iosxe
+        breakglass_password: CHANGEME_IOSXE_BREAKGLASS_PASSWORD
+        breakglass_secret_algorithm: scrypt
+        syslog_host: CHANGEME_DOCKER_HOST_IP
+        syslog_port: 5140
+        tacacs_servers:
+          - name: tacacs-primary
+            address: CHANGEME_TACACS_PRIMARY_IP
+            key: CHANGEME_TACACS_KEY
+      hosts:
+        iosxe-site-1:
+          ansible_host: CHANGEME_IOSXE_HOST_IP
+
+    nxos:
+      vars:
+        ansible_connection: ansible.netcommon.network_cli
+        ansible_network_os: cisco.nxos.nxos
+        ansible_port: 22
+        ansible_user: CHANGEME_NXOS_SSH_USERNAME
+        ansible_password: CHANGEME_NXOS_SSH_PASSWORD
+        breakglass_username: breakglass_nxos
+        breakglass_password: CHANGEME_NXOS_BREAKGLASS_PASSWORD
+        breakglass_role: network-admin
+        syslog_host: CHANGEME_DOCKER_HOST_IP
+        syslog_port: 5140
+        tacacs_servers:
+          - address: CHANGEME_TACACS_PRIMARY_IP
+            key: CHANGEME_TACACS_KEY
+      hosts:
+        nxos-site-1:
+          ansible_host: CHANGEME_NXOS_HOST_IP

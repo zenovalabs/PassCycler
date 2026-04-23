@@ -1,0 +1,61 @@
+---
+- name: Bootstrap NX-OS break-glass baseline
+  hosts: nxos
+  gather_facts: no
+  connection: ansible.netcommon.network_cli
+  tasks:
+    - name: Configure logging and successful-login syslog events
+      cisco.nxos.nxos_config:
+        lines:
+          - feature password encryption aes
+          - logging server {{ syslog_host }} 5 port {{ syslog_port }} use-vrf management
+          - logging level auth 6
+          - logging level authpriv 6
+          - logging level daemon 6
+          - login on-success log
+          - no password strength-check
+
+    - name: Ensure break-glass local user exists
+      # This sandbox image does not expose username password type 6 syntax.
+      # Keep AES password encryption enabled and let NX-OS use the strongest
+      # local-user format that this platform CLI actually supports.
+      cisco.nxos.nxos_user:
+        name: "{{ breakglass_username }}"
+        configured_password: "{{ nxos_breakglass_password | default(breakglass_password) }}"
+        roles:
+          - "{{ breakglass_role }}"
+        update_password: always
+        state: present
+      no_log: true
+
+    - name: Enable TACACS+ feature
+      cisco.nxos.nxos_config:
+        lines:
+          - feature tacacs+
+
+    - name: Configure TACACS+ hosts with short timeout
+      cisco.nxos.nxos_config:
+        lines:
+          - tacacs-server host {{ item.address }} key 0 {{ item.key }} timeout 3
+      loop: "{{ tacacs_servers }}"
+      no_log: true
+
+    - name: Add TACACS+ servers to NX-OS AAA group
+      cisco.nxos.nxos_config:
+        parents:
+          - aaa group server tacacs+ {{ nxos_tacacs_group_name | default('passcycler-tacacs') }}
+        lines:
+          - server {{ item.address }}
+      loop: "{{ tacacs_servers }}"
+
+    - name: Configure AAA login fallback to local on TACACS+ errors
+      cisco.nxos.nxos_config:
+        lines:
+          - >-
+            aaa authentication login default group
+            {{ nxos_tacacs_group_name | default('passcycler-tacacs') }}
+            fallback error local
+
+    - name: Save NX-OS running configuration
+      cisco.nxos.nxos_config:
+        save_when: modified

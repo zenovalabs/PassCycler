@@ -1,0 +1,14 @@
+services:
+  vault:
+    ports:
+      - "${VAULT_PUBLISHED_PORT:-8200}:8200"
+
+  syslog:
+    ports:
+      - "${SYSLOG_PUBLISHED_PORT:-5140}:5140/udp"
+
+  orchestrator:
+    environment:
+      PASSCYCLER_CONFIG_FILE: /workspace/config/passcycler.local.yml
+      ANSIBLE_INVENTORY: /workspace/ansible/inventory.example.yml
+      ANSIBLE_ROTATE_PLAYBOOK: /workspace/ansible/playbooks/rotate_breakglass.yml

@@ -1,0 +1,33 @@
+---
+- name: Rotate IOS XE break-glass user
+  hosts: iosxe
+  gather_facts: no
+  connection: ansible.netcommon.network_cli
+  tasks:
+    - name: Update break-glass user password
+      cisco.ios.ios_config:
+        lines:
+          - >-
+            username {{ breakglass_username }} privilege 15
+            algorithm-type {{ breakglass_secret_algorithm | default('scrypt') }}
+            secret {{ breakglass_password }}
+      no_log: true
+
+- name: Rotate NX-OS break-glass user
+  hosts: nxos
+  gather_facts: no
+  connection: ansible.netcommon.network_cli
+  tasks:
+    - name: Update break-glass user password
+      cisco.nxos.nxos_user:
+        name: "{{ breakglass_username }}"
+        configured_password: "{{ breakglass_password }}"
+        roles:
+          - "{{ breakglass_role | default('network-admin') }}"
+        update_password: always
+        state: present
+      no_log: true
+
+    - name: Save NX-OS running configuration after rotation
+      cisco.nxos.nxos_config:
+        save_when: modified

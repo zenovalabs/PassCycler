@@ -1,0 +1,136 @@
+name: passcycler
+
+services:
+  vault:
+    image: hashicorp/vault:1.18
+    container_name: passcycler-vault
+    cap_add:
+      - IPC_LOCK
+    command: vault server -config=/vault/config/config.hcl
+    environment:
+      VAULT_LOCAL_CONFIG: /vault/config/config.hcl
+    ports:
+      - "${VAULT_PUBLISHED_PORT:-8200}:8200"
+    volumes:
+      - vault-data:/vault/file
+      - vault-logs:/vault/logs
+      - ./vault/config.hcl:/vault/config/config.hcl:ro
+      - ./vault/bootstrap:/vault/bootstrap:ro
+    healthcheck:
+      test: ["CMD-SHELL", "VAULT_ADDR=http://127.0.0.1:8200 vault status >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  vault-bootstrap:
+    image: hashicorp/vault:1.18
+    container_name: passcycler-vault-bootstrap
+    depends_on:
+      vault:
+        condition: service_started
+    entrypoint: ["/bin/sh", "/vault/bootstrap/50-bootstrap-vault.sh"]
+    environment:
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: ${VAULT_TOKEN:-root}
+      PASSCYCLER_INITIAL_PASSWORD: ${PASSCYCLER_INITIAL_PASSWORD:-change-me}
+      PASSCYCLER_INITIAL_IOSXE_PASSWORD: ${PASSCYCLER_INITIAL_IOSXE_PASSWORD:-}
+      PASSCYCLER_INITIAL_NXOS_PASSWORD: ${PASSCYCLER_INITIAL_NXOS_PASSWORD:-}
+      VAULT_ADMIN_PASSWORD: ${VAULT_ADMIN_PASSWORD:-}
+      VAULT_OPERATOR_1_PASSWORD: ${VAULT_OPERATOR_1_PASSWORD:-}
+      VAULT_OPERATOR_2_PASSWORD: ${VAULT_OPERATOR_2_PASSWORD:-}
+    volumes:
+      - vault-data:/vault/file
+      - vault-logs:/vault/logs
+      - ./vault/bootstrap:/vault/bootstrap:ro
+    restart: "no"
+
+  syslog:
+    image: balabit/syslog-ng:4.11.0
+    container_name: passcycler-syslog
+    ports:
+      - "${SYSLOG_PUBLISHED_PORT:-5140}:5140/udp"
+    volumes:
+      - syslog-data:/var/log/passcycler
+      - vault-logs:/vault/logs:ro
+      - ./syslog/syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf:ro
+    command: ["-F", "--no-caps", "-f", "/etc/syslog-ng/syslog-ng.conf"]
+
+  syslog-network-tail:
+    image: alpine:3.22
+    container_name: passcycler-syslog-network-tail
+    depends_on:
+      syslog:
+        condition: service_started
+    volumes:
+      - syslog-data:/var/log/passcycler:ro
+    command: ["/bin/sh", "-lc", "while [ ! -f /var/log/passcycler/network.log ]; do sleep 1; done; exec tail -f /var/log/passcycler/network.log"]
+
+  vault-audit-tail:
+    image: alpine:3.22
+    container_name: passcycler-vault-audit-tail
+    depends_on:
+      syslog:
+        condition: service_started
+    volumes:
+      - syslog-data:/var/log/passcycler:ro
+    command: ["/bin/sh", "-lc", "while [ ! -f /var/log/passcycler/vault.log ]; do sleep 1; done; exec tail -f /var/log/passcycler/vault.log"]
+
+  syslog-viewer:
+    image: amir20/dozzle:latest
+    container_name: passcycler-syslog-viewer
+    depends_on:
+      syslog-network-tail:
+        condition: service_started
+      vault-audit-tail:
+        condition: service_started
+    ports:
+      - "${SYSLOG_VIEWER_PUBLISHED_PORT:-8228}:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - dozzle-data:/data
+    environment:
+      DOZZLE_HOSTNAME: PassCycler
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: orchestrator/Dockerfile
+    container_name: passcycler-orchestrator
+    depends_on:
+      vault:
+        condition: service_healthy
+      vault-bootstrap:
+        condition: service_completed_successfully
+      syslog:
+        condition: service_started
+    environment:
+      PASSCYCLER_CONFIG_FILE: ${PASSCYCLER_CONFIG_FILE:-/workspace/config/passcycler.local.yml}
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: ${VAULT_TOKEN:-}
+      VAULT_AUDIT_LOG_PATH: /vault/logs/audit.log
+      SYSLOG_PATH: /var/log/passcycler/network.log
+      INCIDENT_DB_PATH: /var/lib/passcycler/state.sqlite
+      VAULT_PASSWORD_POLICY: ${VAULT_PASSWORD_POLICY:-passcycler-breakglass}
+      PASSCYCLER_INITIAL_PASSWORD: ${PASSCYCLER_INITIAL_PASSWORD:-change-me}
+      PASSCYCLER_INITIAL_IOSXE_PASSWORD: ${PASSCYCLER_INITIAL_IOSXE_PASSWORD:-}
+      PASSCYCLER_INITIAL_NXOS_PASSWORD: ${PASSCYCLER_INITIAL_NXOS_PASSWORD:-}
+      VAULT_APPROLE_ROLE_ID_FILE: /vault/file/auth/passcycler-password-cycler.role_id
+      VAULT_APPROLE_SECRET_ID_FILE: /vault/file/auth/passcycler-password-cycler.secret_id
+      ANSIBLE_INVENTORY: ${ANSIBLE_INVENTORY:-/workspace/ansible/inventory.example.yml}
+      ANSIBLE_ROTATE_PLAYBOOK: ${ANSIBLE_ROTATE_PLAYBOOK:-/workspace/ansible/playbooks/rotate_breakglass.yml}
+    volumes:
+      - orchestrator-data:/var/lib/passcycler
+      - vault-data:/vault/file:ro
+      - vault-logs:/vault/logs:ro
+      - syslog-data:/var/log/passcycler:ro
+      - ./ansible:/workspace/ansible:ro
+      - ./config:/workspace/config:ro
+      - ./orchestrator/entrypoint.sh:/entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+
+volumes:
+  dozzle-data:
+  orchestrator-data:
+  syslog-data:
+  vault-data:
+  vault-logs:

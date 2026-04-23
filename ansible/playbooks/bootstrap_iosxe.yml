@@ -1,0 +1,48 @@
+---
+- name: Bootstrap IOS XE break-glass baseline
+  hosts: iosxe
+  gather_facts: no
+  connection: ansible.netcommon.network_cli
+  tasks:
+    - name: Configure syslog destination
+      cisco.ios.ios_config:
+        lines:
+          - logging host {{ syslog_host }} transport udp port {{ syslog_port }}
+          - logging trap informational
+          - login on-success log
+
+    - name: Ensure break-glass local user exists
+      cisco.ios.ios_config:
+        lines:
+          - >-
+            username {{ breakglass_username }} privilege 15
+            algorithm-type {{ breakglass_secret_algorithm }} secret {{ iosxe_breakglass_password | default(breakglass_password) }}
+      no_log: true
+
+    - name: Enable AAA new-model and TACACS+ fallback
+      cisco.ios.ios_config:
+        lines:
+          - aaa new-model
+          - aaa authentication login default group tacacs+ local
+          - aaa authorization exec default group tacacs+ local if-authenticated
+          - tacacs-server directed-request
+          - tacacs-server timeout 3
+          - ip ssh version 2
+          - service password-encryption
+    - name: Configure VTY fallback to local and SSH only
+      cisco.ios.ios_config:
+        parents:
+          - line vty 0 4
+        lines:
+          - login authentication default
+          - transport input ssh
+
+    - name: Configure TACACS+ server references
+      cisco.ios.ios_config:
+        parents:
+          - "tacacs server {{ item.name }}"
+        lines:
+          - "address ipv4 {{ item.address }}"
+          - "key {{ item.key }}"
+      loop: "{{ tacacs_servers }}"
+      no_log: true

@@ -1,0 +1,14 @@
+---
+ansible_connection: ansible.netcommon.network_cli
+ansible_network_os: cisco.ios.ios
+ansible_user: CHANGEME_IOSXE_BOOTSTRAP_USERNAME
+ansible_password: CHANGEME_IOSXE_BOOTSTRAP_PASSWORD
+breakglass_username: breakglass_iosxe
+breakglass_password: CHANGEME_BREAKGLASS_PASSWORD
+breakglass_secret_algorithm: scrypt
+syslog_host: CHANGEME_SYSLOG_HOST
+syslog_port: 5140
+tacacs_servers:
+  - name: tacacs-primary
+    address: 203.0.113.10
+    key: CHANGEME
